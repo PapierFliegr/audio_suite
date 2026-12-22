@@ -1,0 +1,127 @@
+{
+  "sounds": [
+    {
+      "id": "tavern-tune",
+      "name": "Tavern tune",
+      "kind": "music",
+      "file": "tavern-tune.mp3"
+    },
+    {
+      "id": "quiet-road",
+      "name": "Quiet road",
+      "kind": "music",
+      "file": "quiet-road.mp3"
+    },
+    {
+      "id": "battle-drums",
+      "name": "Battle drums",
+      "kind": "music",
+      "file": "battle-drums.mp3"
+    },
+    {
+      "id": "campfire",
+      "name": "Campfire",
+      "kind": "ambience",
+      "file": "campfire.mp3"
+    },
+    {
+      "id": "wind",
+      "name": "Wind",
+      "kind": "ambience",
+      "file": "wind.mp3"
+    },
+    {
+      "id": "rain",
+      "name": "Rain",
+      "kind": "ambience",
+      "file": "rain.mp3"
+    },
+    {
+      "id": "thunder",
+      "name": "Thunder",
+      "kind": "effect",
+      "file": "thunder.mp3"
+    },
+    {
+      "id": "sword-clash",
+      "name": "Sword clash",
+      "kind": "effect",
+      "file": "sword-clash.mp3"
+    },
+    {
+      "id": "door-knock",
+      "name": "Door knock",
+      "kind": "effect",
+      "file": "door-knock.mp3"
+    },
+    {
+      "id": "church-bell",
+      "name": "Church bell",
+      "kind": "effect",
+      "file": "church-bell.mp3"
+    },
+    {
+      "id": "magic",
+      "name": "Magic",
+      "kind": "effect",
+      "file": "magic.mp3"
+    },
+    {
+      "id": "monster-roar",
+      "name": "Monster roar",
+      "kind": "effect",
+      "file": "monster-roar.mp3"
+    },
+    {
+      "id": "coins",
+      "name": "Coins",
+      "kind": "effect",
+      "file": "coins.mp3"
+    },
+    {
+      "id": "heartbeat",
+      "name": "Heartbeat",
+      "kind": "effect",
+      "file": "heartbeat.mp3"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "tavern",
+      "name": "Tavern",
+      "musicId": "tavern-tune",
+      "ambience": {
+        "campfire": 0.6
+      },
+      "mix": {
+        "music": 0.7,
+        "ambience": 0.6
+      }
+    },
+    {
+      "id": "on-the-road",
+      "name": "On the road",
+      "musicId": "quiet-road",
+      "ambience": {
+        "wind": 0.5
+      },
+      "mix": {
+        "music": 0.6,
+        "ambience": 0.6
+      }
+    },
+    {
+      "id": "boss-fight",
+      "name": "Boss fight",
+      "musicId": "battle-drums",
+      "ambience": {
+        "rain": 0.6,
+        "wind": 0.4
+      },
+      "mix": {
+        "music": 0.85,
+        "ambience": 0.5
+      }
+    }
+  ]
+}

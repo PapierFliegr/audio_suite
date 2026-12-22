@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#12191a" />
+    <title>DM Hub</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Pages">
+        <button id="tab-table" aria-pressed="true">Table</button>
+        <button id="tab-sounds" aria-pressed="false">Sounds</button>
+      </nav>
+      <p id="now" aria-live="polite"></p>
+      <div class="transport">
+        <button id="pause">Pause music</button>
+        <button id="stop">Stop all</button>
+      </div>
+    </header>
+
+    <p id="offline" class="notice bad" hidden>Lost the connection to the hub. Check that it is still running. This page reconnects by itself.</p>
+    <div id="speaker" class="notice" hidden>
+      <span id="speaker-text"></span>
+      <button id="speaker-toggle"></button>
+    </div>
+    <p id="problem" class="notice bad" role="alert" hidden></p>
+
+    <main id="page-table">
+      <section class="scenes" aria-labelledby="h-scenes">
+        <h2 id="h-scenes">Scenes</h2>
+        <div id="scenes" class="keys"></div>
+      </section>
+      <section class="effects" aria-labelledby="h-effects">
+        <h2 id="h-effects">Effects</h2>
+        <div id="effects" class="keys small"></div>
+      </section>
+      <section class="mixer" aria-labelledby="h-mixer">
+        <h2 id="h-mixer">Volume</h2>
+        <div id="mixer"></div>
+      </section>
+      <section class="music" aria-labelledby="h-music">
+        <h2 id="h-music">Music</h2>
+        <div id="music" class="list"></div>
+      </section>
+      <section class="ambience" aria-labelledby="h-ambience">
+        <h2 id="h-ambience">Ambience</h2>
+        <div id="ambience" class="list"></div>
+      </section>
+    </main>
+
+    <main id="page-sounds" hidden>
+      <section class="add" aria-labelledby="h-add">
+        <h2 id="h-add">Add sounds</h2>
+        <label id="drop">
+          <input id="files" type="file" multiple accept=".mp3,.ogg,.opus,.wav,.flac,.m4a,audio/*" />
+          <strong>Drop sound files here</strong>
+          <span>or click to choose them. MP3, OGG, OPUS, WAV, FLAC or M4A.</span>
+        </label>
+        <form id="pending" hidden>
+          <div id="pending-rows"></div>
+          <button class="primary" type="submit"></button>
+        </form>
+        <details>
+          <summary>Where to find free sounds</summary>
+          <ul>
+            <li><a href="https://ivanduch.com/the-collection" target="_blank" rel="noreferrer">Ivan Duch</a> for music. Asks for an email address. Give credit if you stream or publish it.</li>
+            <li><a href="https://tabletopaudio.com" target="_blank" rel="noreferrer">Tabletop Audio</a> for ambience. For non-commercial use, with credit.</li>
+            <li><a href="https://kenney.nl/assets/rpg-audio" target="_blank" rel="noreferrer">Kenney RPG Audio</a> for effects. Free for any use.</li>
+            <li><a href="https://freesound.org" target="_blank" rel="noreferrer">Freesound</a> for one specific sound. Check the licence of each sound.</li>
+          </ul>
+        </details>
+      </section>
+      <section class="library" aria-labelledby="h-library">
+        <h2 id="h-library">Your library</h2>
+        <div id="library"></div>
+      </section>
+    </main>
+
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <form method="dialog">
+        <h2 id="dialog-title"></h2>
+        <label>Name <input id="dialog-name" maxlength="60" autocomplete="off" /></label>
+        <p id="dialog-note"></p>
+        <p id="dialog-error" class="bad" role="alert" hidden></p>
+        <button id="dialog-save" class="primary" value="save"></button>
+        <button id="dialog-current" type="button">Replace with what is playing now</button>
+        <button id="dialog-delete" type="button" class="danger"></button>
+        <button value="cancel" formnovalidate>Cancel</button>
+      </form>
+    </dialog>
+  </body>
+</html>
