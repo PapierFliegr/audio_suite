@@ -1,15 +1,17 @@
 {
-  "name": "dm-hub",
-  "version": "0.1.0",
+  "name": "audio-suite",
+  "version": "0.2.0",
   "private": true,
   "description": "Music, ambience, effects and scenes for the game table",
   "type": "module",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node dist/main.js",
     "start:lan": "node dist/main.js --lan",
     "build": "tsc -p src/server && tsc -p src/web",
-    "test": "npm run build && node --test tests/hub.test.js"
+    "test": "npm run build && node --test tests/app.test.js"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

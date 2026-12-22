@@ -1,33 +1,115 @@
-import type { State } from "./types.js";
+import { type EffectEvent, fileUrl, gainOf, type Sound, type State } from "./types.js";
 
-const MUSIC_FADE = 2.5;
-const AMBIENCE_FADE = 2;
 const LOOP_OVERLAP = 3;
-
-const url = (id: string) => `/sounds/${id}`;
+const QUIET_LEVEL = 0.3;
 
 /** Sliders feel even when loudness follows roughly the square of the position. */
 const loudness = (position: number) => position * position;
 
-/** One audio element with its own volume, so that it can fade independently. */
+/** A tenth of a second of silence. */
+function silentClip(): string {
+  const samples = 800;
+  const view = new DataView(new ArrayBuffer(44 + samples));
+  const text = (at: number, value: string) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // One channel
+  view.setUint32(24, 8000, true);
+  view.setUint32(28, 8000, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true); // Bits per sample, where 128 is silence
+  text(36, "data");
+  view.setUint32(40, samples, true);
+  new Uint8Array(view.buffer, 44).fill(128);
+  return URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
+}
+const SILENCE = silentClip();
+
+interface Slot {
+  element: HTMLAudioElement;
+  source: MediaElementAudioSourceNode;
+}
+
+/**
+ * Strict browsers, such as Safari, only let an audio element play later on if it
+ * played once during a click. So a set of them is started in advance and reused.
+ */
+class Slots {
+  private readonly free: Slot[] = [];
+
+  constructor(private readonly ctx: AudioContext) {
+    for (let i = 0; i < 16; i++) {
+      const slot = this.create();
+      slot.element.src = SILENCE;
+      slot.element.play().catch(() => {});
+      this.free.push(slot);
+    }
+  }
+
+  private create(): Slot {
+    const element = new Audio();
+    element.preload = "auto";
+    return { element, source: this.ctx.createMediaElementSource(element) };
+  }
+
+  take = (): Slot => this.free.shift() ?? this.create();
+
+  give(slot: Slot) {
+    slot.source.disconnect();
+    slot.element.pause();
+    slot.element.loop = false;
+    slot.element.src = SILENCE; // Also stops loading the old file.
+    this.free.push(slot);
+  }
+}
+
+type OnError = (soundId: string, blocked: boolean) => void;
+
+/** One playing file with its own volume, so that it can fade independently. */
 class Voice {
   readonly element: HTMLAudioElement;
+  private readonly slot: Slot;
   private readonly fader: GainNode;
-  private closed = false;
+  private readonly trim: GainNode;
+  private readonly listeners = new AbortController();
 
-  constructor(private readonly ctx: AudioContext, id: string, output: AudioNode, onError: (id: string) => void) {
-    this.element = new Audio(url(id));
-    this.element.preload = "auto";
+  constructor(
+    private readonly ctx: AudioContext,
+    private readonly slots: Slots,
+    private readonly sound: Sound,
+    output: AudioNode,
+    private readonly onError: OnError,
+  ) {
+    this.slot = slots.take();
+    this.element = this.slot.element;
+    this.element.src = fileUrl(sound, 0);
     this.fader = new GainNode(ctx, { gain: 0 });
-    ctx.createMediaElementSource(this.element).connect(this.fader).connect(output);
-    this.element.addEventListener("error", () => {
-      if (!this.closed) onError(id);
-    });
+    this.trim = new GainNode(ctx, { gain: gainOf(sound, 0) });
+    this.slot.source.connect(this.trim).connect(this.fader).connect(output);
+    this.on("error", () => onError(sound.id, false));
+  }
+
+  on(event: "error" | "timeupdate" | "ended", listener: () => void) {
+    this.element.addEventListener(event, listener, { signal: this.listeners.signal });
   }
 
   play() {
-    // A rejected play() means it was stopped again first, or the file is broken (reported above).
-    this.element.play().catch(() => {});
+    this.element.play().catch((error: Error) => {
+      // Other reasons are that it was stopped again first, or that the file is broken, which is reported above.
+      if (error.name === "NotAllowedError") this.onError(this.sound.id, true);
+    });
+  }
+
+  get remaining() {
+    const { duration, currentTime } = this.element;
+    return Number.isFinite(duration) ? duration - currentTime : Infinity;
+  }
+
+  setTrim(gain: number) {
+    this.trim.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.3);
   }
 
   fadeTo(level: number, seconds: number) {
@@ -39,12 +121,10 @@ class Voice {
   close(fade: number) {
     this.fadeTo(0, fade);
     setTimeout(() => {
-      this.closed = true;
-      this.element.pause();
-      this.element.removeAttribute("src");
-      this.element.load();
+      this.listeners.abort();
       this.fader.disconnect();
-    }, fade * 1000 + 500);
+      this.slots.give(this.slot);
+    }, fade * 1500 + 200);
   }
 }
 
@@ -54,46 +134,64 @@ class Layer {
   private voice: Voice;
   private stopped = false;
 
-  constructor(private readonly ctx: AudioContext, private readonly id: string, volume: number, output: AudioNode, private readonly onError: (id: string) => void) {
+  constructor(
+    private readonly ctx: AudioContext,
+    private readonly slots: Slots,
+    private sound: Sound,
+    volume: number,
+    fade: number,
+    output: AudioNode,
+    private readonly onError: OnError,
+  ) {
     this.level = new GainNode(ctx, { gain: loudness(volume) });
     this.level.connect(output);
-    this.voice = this.start(AMBIENCE_FADE);
+    this.voice = this.start(fade);
   }
 
   private start(fade: number): Voice {
-    const voice = new Voice(this.ctx, this.id, this.level, this.onError);
+    const voice = new Voice(this.ctx, this.slots, this.sound, this.level, this.onError);
     voice.play();
     voice.fadeTo(1, fade);
     let handedOver = false;
+    const overlap = () => Math.min(LOOP_OVERLAP, (voice.element.duration || 0) / 4);
     const handOver = () => {
       if (handedOver || this.stopped) return;
       handedOver = true;
       voice.close(overlap());
       this.voice = this.start(overlap());
     };
-    const overlap = () => Math.min(LOOP_OVERLAP, (voice.element.duration || 0) / 4);
-    voice.element.addEventListener("timeupdate", () => {
-      const { duration, currentTime } = voice.element;
-      if (Number.isFinite(duration) && duration - currentTime <= overlap()) handOver();
+    voice.on("timeupdate", () => {
+      if (voice.remaining <= overlap()) handOver();
     });
-    voice.element.addEventListener("ended", handOver);
+    voice.on("ended", handOver);
     return voice;
   }
 
-  setVolume(volume: number) {
+  update(sound: Sound, volume: number) {
+    this.sound = sound;
+    this.voice.setTrim(gainOf(sound, 0));
     this.level.gain.setTargetAtTime(loudness(volume), this.ctx.currentTime, 0.05);
   }
 
   stop(fade: number) {
     this.stopped = true;
     this.voice.close(fade);
-    setTimeout(() => this.level.disconnect(), fade * 1000 + 600);
+    setTimeout(() => this.level.disconnect(), fade * 1500 + 300);
   }
+}
+
+interface PlayerEvents {
+  /** `blocked` means that the browser refused to play, and not that the file is broken. */
+  onError: OnError;
+  /** The track is about to end and another one should follow. */
+  onNext: (musicId: string) => void;
 }
 
 export class Player {
   private readonly ctx = new AudioContext();
+  private readonly slots = new Slots(this.ctx);
   private readonly master = new GainNode(this.ctx, { gain: 0 });
+  private effectsGroup = new GainNode(this.ctx);
   private readonly buses = {
     music: new GainNode(this.ctx, { gain: 0 }),
     ambience: new GainNode(this.ctx, { gain: 0 }),
@@ -102,95 +200,138 @@ export class Player {
   private readonly buffers = new Map<string, Promise<AudioBuffer>>();
   private readonly ringing = new Set<AudioBufferSourceNode>();
   private readonly layers = new Map<string, Layer>();
-  private music: { id: string; voice: Voice; paused: boolean } | null = null;
+  private sounds = new Map<string, Sound>();
+  private music: { id: string; voice: Voice; paused: boolean; asked: boolean } | null = null;
   private pauseTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly onError: (id: string) => void) {
+  constructor(private readonly events: PlayerEvents) {
+    this.effectsGroup.connect(this.buses.effects);
     for (const bus of Object.values(this.buses)) bus.connect(this.master);
-    this.master.connect(this.ctx.destination);
+    // Many sounds at once can add up to more than the speakers take. This turns such peaks down.
+    const limiter = new DynamicsCompressorNode(this.ctx, { threshold: -4, knee: 3, ratio: 20, attack: 0.002, release: 0.15 });
+    this.master.connect(limiter).connect(this.ctx.destination);
   }
 
-  /** Must be called from a click: browsers stay silent until the person interacts. */
+  /** The player must be created and unlocked in a click: browsers stay silent until the person interacts. */
   async unlock() {
     await this.ctx.resume();
   }
 
   apply(state: State) {
+    const { live, mix } = state;
     const now = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(loudness(state.mix.master), now, 0.05);
+    this.sounds = new Map(state.sounds.map((s) => [s.id, s]));
+
+    const level = (channel: keyof State["mix"]) => (live.muted.includes(channel) ? 0 : loudness(mix[channel]));
+    this.master.gain.setTargetAtTime(level("master") * (live.quiet ? QUIET_LEVEL : 1), now, live.quiet ? 0.25 : 0.08);
     for (const [name, bus] of Object.entries(this.buses)) {
-      bus.gain.setTargetAtTime(loudness(state.mix[name as keyof typeof this.buses]), now, 0.05);
+      bus.gain.setTargetAtTime(level(name as keyof typeof this.buses), now, 0.05);
     }
-    this.applyMusic(state.live.musicId, state.live.paused);
+    this.applyMusic(state);
 
     for (const [id, layer] of this.layers) {
-      if (!(id in state.live.ambience)) {
-        layer.stop(AMBIENCE_FADE);
+      if (!(id in live.ambience)) {
+        layer.stop(live.fade);
         this.layers.delete(id);
       }
     }
-    for (const [id, volume] of Object.entries(state.live.ambience)) {
+    for (const [id, volume] of Object.entries(live.ambience)) {
+      const sound = this.sounds.get(id);
+      if (!sound) continue;
       const layer = this.layers.get(id);
-      if (layer) layer.setVolume(volume);
-      else this.layers.set(id, new Layer(this.ctx, id, volume, this.buses.ambience, this.onError));
+      if (layer) layer.update(sound, volume);
+      else this.layers.set(id, new Layer(this.ctx, this.slots, sound, volume, live.fade, this.buses.ambience, this.events.onError));
     }
 
-    // Load effects ahead of time so that a button press is heard at once.
-    const effects = new Set(state.sounds.filter((s) => s.kind === "effect").map((s) => s.id));
-    for (const id of this.buffers.keys()) if (!effects.has(id)) this.buffers.delete(id);
-    for (const id of effects) this.buffer(id).catch(() => {});
+    // Load the effects that are likely to be used next, so that a button press is heard at once.
+    const likely = new Set([...state.pins, ...Object.keys(live.scatter)]);
+    for (const page of state.deck.pages) for (const key of page.keys) if (key?.type === "effect") likely.add(key.id);
+    for (const id of likely) {
+      const sound = this.sounds.get(id);
+      sound?.files.forEach((_, file) => this.buffer(sound, file).catch(() => {}));
+    }
   }
 
-  private applyMusic(id: string | null, paused: boolean) {
+  private applyMusic({ live }: State) {
+    const { musicId: id, paused, fade, loop } = live;
+    const sound = id ? this.sounds.get(id) : undefined;
     if (this.music?.id !== id) {
-      this.music?.voice.close(MUSIC_FADE);
+      this.music?.voice.close(fade);
       this.music = null;
       clearTimeout(this.pauseTimer);
-      if (!id) return;
-      const voice = new Voice(this.ctx, id, this.buses.music, this.onError);
-      voice.element.loop = true;
-      this.music = { id, voice, paused: true };
+      if (!sound) return;
+      const voice = new Voice(this.ctx, this.slots, sound, this.buses.music, this.events.onError);
+      const music = { id: sound.id, voice, paused: true, asked: false };
+      const ask = () => {
+        if (music.asked || voice.element.loop || this.music !== music) return;
+        music.asked = true;
+        this.events.onNext(music.id);
+      };
+      voice.on("timeupdate", () => {
+        if (voice.remaining <= 2.5) ask();
+      });
+      voice.on("ended", ask);
+      this.music = music;
     }
-    if (!this.music || this.music.paused === paused) return;
+    if (!this.music || !sound) return;
+    const { voice } = this.music;
+    voice.element.loop = loop;
+    voice.setTrim(gainOf(sound, 0));
+    if (this.music.paused === paused) return;
     this.music.paused = paused;
     clearTimeout(this.pauseTimer);
-    const { voice } = this.music;
     if (paused) {
       voice.fadeTo(0, 0.4);
-      this.pauseTimer = setTimeout(() => voice.element.pause(), 500);
+      this.pauseTimer = setTimeout(() => voice.element.pause(), 600);
     } else {
       voice.play();
-      voice.fadeTo(1, MUSIC_FADE);
+      voice.fadeTo(1, fade);
     }
   }
 
-  private buffer(id: string): Promise<AudioBuffer> {
-    let buffer = this.buffers.get(id);
+  private buffer(sound: Sound, file: number): Promise<AudioBuffer> {
+    const url = fileUrl(sound, file);
+    let buffer = this.buffers.get(url);
     if (!buffer) {
-      buffer = fetch(url(id)).then(async (res) => {
+      buffer = fetch(url).then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return this.ctx.decodeAudioData(await res.arrayBuffer());
       });
-      this.buffers.set(id, buffer);
-      buffer.catch(() => this.buffers.delete(id));
+      this.buffers.set(url, buffer);
+      buffer.catch(() => this.buffers.delete(url));
+      // Forget the oldest ones, or a long evening would fill the memory.
+      if (this.buffers.size > 150) this.buffers.delete(this.buffers.keys().next().value!);
     }
     return buffer;
   }
 
-  async effect(id: string) {
+  async effect({ id, file, volume, pan }: EffectEvent) {
+    const sound = this.sounds.get(id);
+    if (!sound) return;
     try {
-      const source = new AudioBufferSourceNode(this.ctx, { buffer: await this.buffer(id) });
-      source.connect(this.buses.effects);
-      source.onended = () => this.ringing.delete(source);
+      const source = new AudioBufferSourceNode(this.ctx, { buffer: await this.buffer(sound, file) });
+      const level = new GainNode(this.ctx, { gain: loudness(volume) * gainOf(sound, file) });
+      const place = new StereoPannerNode(this.ctx, { pan });
+      source.connect(level).connect(place).connect(this.effectsGroup);
+      source.onended = () => {
+        this.ringing.delete(source);
+        place.disconnect();
+      };
       this.ringing.add(source);
-      source.start();
+      source.start(0, sound.files[file]?.start ?? 0);
     } catch {
-      this.onError(id);
+      this.events.onError(id, false);
     }
   }
 
-  stopEffects() {
-    for (const source of this.ringing) source.stop();
+  stopEffects(fade: number) {
+    const now = this.ctx.currentTime;
+    for (const source of this.ringing) source.stop(now + fade);
+    // Effects started from now on belong to a new group, which this fade doesn't touch.
+    this.effectsGroup.gain.setValueAtTime(1, now);
+    this.effectsGroup.gain.linearRampToValueAtTime(0, now + fade);
+    this.effectsGroup = new GainNode(this.ctx);
+    this.effectsGroup.connect(this.buses.effects);
   }
 
   async close() {

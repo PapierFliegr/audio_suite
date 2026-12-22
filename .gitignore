@@ -1,2 +1,4 @@
 node_modules/
+sounds/
 *.log
+__pycache__/

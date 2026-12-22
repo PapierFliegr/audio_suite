@@ -7,25 +7,18 @@ import os from "node:os";
 import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { AUDIO_TYPES, extensionOf } from "./files.js";
 import { UserError } from "./store.js";
-const AUDIO_TYPES = {
-    ".mp3": "audio/mpeg",
-    ".ogg": "audio/ogg",
-    ".opus": "audio/ogg",
-    ".wav": "audio/wav",
-    ".flac": "audio/flac",
-    ".m4a": "audio/mp4",
-};
 const PAGE_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
 };
-const MAX_UPLOAD = 500 * 1024 * 1024;
+const MAX_UPLOAD = 2 * 1024 ** 3;
 const MAX_JSON = 64 * 1024;
 /**
- * Other websites open in the DM's browser must not be able to reach the hub.
+ * Other websites open in the DM's browser must not be able to reach the app.
  * Names we don't know are refused (DNS rebinding), and changes need a header
  * that a browser won't send across sites without asking us first.
  */
@@ -101,7 +94,7 @@ async function sendFile(req, res, file, type, cache) {
     // The browser drops audio requests all the time when it seeks or stops.
     await pipeline(createReadStream(file, { start, end }), res).catch(() => { });
 }
-export function createHub(store, publicDir) {
+export function createApp(store, publicDir) {
     const clients = new Map();
     const send = (client, event, data) => client.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     const broadcast = (event, data) => {
@@ -113,8 +106,8 @@ export function createHub(store, publicDir) {
         speakers: [...clients.values()].filter((c) => c.speaker).length,
     });
     store.onChange = () => broadcast("state", fullState());
-    store.onEffect = (id) => broadcast("effect", { id });
-    store.onStop = () => broadcast("stop", {});
+    store.onEffect = (event) => broadcast("effect", event);
+    store.onStop = (fade) => broadcast("stop", { fade });
     const keepAlive = setInterval(() => {
         for (const client of clients.values())
             client.res.write(": still here\n\n");
@@ -136,18 +129,19 @@ export function createHub(store, publicDir) {
                 store.onChange();
         });
     }
+    /** Takes one sound file or a ZIP with many. The body of the request is the file itself. */
     async function upload(req, url) {
-        const original = url.searchParams.get("file") ?? "";
-        const extension = path.extname(original).toLowerCase();
-        if (!(extension in AUDIO_TYPES)) {
-            throw new UserError("Use an MP3, OGG, OPUS, WAV, FLAC or M4A file.", 415);
+        const fileName = url.searchParams.get("file") ?? "";
+        const extension = extensionOf(fileName);
+        if (extension !== ".zip" && !(extension in AUDIO_TYPES)) {
+            throw new UserError("Use an MP3, OGG, OPUS, WAV, FLAC, M4A or AAC file, or a ZIP with such files.", 415);
         }
-        const tempFile = path.join(store.dataDir, `upload-${randomUUID()}.tmp`);
+        const tempFile = await store.incomingFile();
         let size = 0;
         const limit = new Transform({
             transform(chunk, _encoding, done) {
                 size += chunk.length;
-                done(size > MAX_UPLOAD ? new UserError("That file is larger than 500 MB.", 413) : null, chunk);
+                done(size > MAX_UPLOAD ? new UserError("That file is larger than 2 GB. Copy it into the sounds folder instead.", 413) : null, chunk);
             },
         });
         try {
@@ -155,7 +149,10 @@ export function createHub(store, publicDir) {
             if (size === 0)
                 throw new UserError("That file is empty.");
             const kind = url.searchParams.get("kind");
-            return await store.addSound({ name: url.searchParams.get("name"), kind, tempFile, extension });
+            const folder = url.searchParams.get("folder");
+            if (extension === ".zip")
+                return await store.addZip({ tempFile, fileName, kind, folder });
+            return await store.addSound({ tempFile, fileName, name: url.searchParams.get("name"), kind, folder });
         }
         finally {
             await rm(tempFile, { force: true });
@@ -163,8 +160,8 @@ export function createHub(store, publicDir) {
     }
     async function handle(req, res) {
         if (!isKnownHost(req.headers.host))
-            throw new UserError("Open the hub by its IP address or as localhost.", 403);
-        const url = new URL(req.url ?? "/", "http://hub");
+            throw new UserError("Open the app by its IP address or as localhost.", 403);
+        const url = new URL(req.url ?? "/", "http://suite");
         const route = url.pathname;
         const method = req.method ?? "GET";
         if (method === "GET" || method === "HEAD") {
@@ -172,10 +169,10 @@ export function createHub(store, publicDir) {
                 return openEvents(req, res);
             if (route === "/api/state")
                 return json(res, 200, fullState());
-            const sound = /^\/sounds\/([\w-]+)$/.exec(route);
+            const sound = /^\/sounds\/([\w-]+)\/(\d+)$/.exec(route);
             if (sound) {
-                const file = store.filePath(sound[1]);
-                const type = AUDIO_TYPES[path.extname(file)] ?? "application/octet-stream";
+                const file = store.filePath(sound[1], Number(sound[2]));
+                const type = AUDIO_TYPES[extensionOf(file)] ?? "application/octet-stream";
                 return sendFile(req, res, file, type, "private, max-age=86400");
             }
             const page = path.normalize(route === "/" ? "/index.html" : decodeURIComponent(route));
@@ -185,8 +182,8 @@ export function createHub(store, publicDir) {
                 throw new UserError("Not found.", 404);
             return sendFile(req, res, file, type, "no-cache");
         }
-        if (req.headers["x-dm-hub"] !== "1")
-            throw new UserError("Missing the X-DM-Hub: 1 header.", 403);
+        if (req.headers["x-audio-suite"] !== "1")
+            throw new UserError("Missing the X-Audio-Suite: 1 header.", 403);
         if (route === "/api/command" && method === "POST") {
             await store.run((await readJson(req)));
             return json(res, 200, { ok: true });
@@ -203,14 +200,32 @@ export function createHub(store, publicDir) {
         if (route === "/api/sounds" && method === "POST")
             return json(res, 201, await upload(req, url));
         if (route === "/api/scenes" && method === "POST") {
-            await store.addScene((await readJson(req)).name);
+            await store.addScene(await readJson(req));
             return json(res, 201, { ok: true });
+        }
+        if (route === "/api/deck" && method === "PUT") {
+            await store.setDeck(await readJson(req));
+            return json(res, 200, { ok: true });
+        }
+        if (route === "/api/settings" && method === "PATCH") {
+            await store.updateSettings(await readJson(req));
+            return json(res, 200, { ok: true });
+        }
+        const move = /^\/api\/(scenes|pins)\/([\w-]+)\/move$/.exec(route);
+        if (move && method === "POST") {
+            await store.move(move[1], move[2], Number((await readJson(req)).by) || 0);
+            return json(res, 200, { ok: true });
+        }
+        const level = /^\/api\/sounds\/([\w-]+)\/level$/.exec(route);
+        if (level && method === "PUT") {
+            await store.setLevel(level[1], await readJson(req));
+            return json(res, 200, { ok: true });
         }
         const item = /^\/api\/(sounds|scenes)\/([\w-]+)$/.exec(route);
         if (item && method === "PATCH") {
             const body = await readJson(req);
             if (item[1] === "sounds")
-                await store.renameSound(item[2], body.name);
+                await store.updateSound(item[2], body);
             else
                 await store.updateScene(item[2], body);
             return json(res, 200, { ok: true });
@@ -227,11 +242,11 @@ export function createHub(store, publicDir) {
     const server = http.createServer((req, res) => {
         handle(req, res).catch((error) => {
             const known = error instanceof UserError;
-            if (!known)
+            if (!known && !(error instanceof URIError))
                 console.error(error);
             if (res.headersSent)
                 return void res.destroy();
-            let message = "Something went wrong in the hub. Its terminal window has the details.";
+            let message = "Something went wrong in the app. Its terminal window has the details.";
             let status = 500;
             if (known)
                 ({ message, status } = error);

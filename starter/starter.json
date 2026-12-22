@@ -4,124 +4,418 @@
       "id": "tavern-tune",
       "name": "Tavern tune",
       "kind": "music",
-      "file": "tavern-tune.mp3"
+      "folder": "Calm",
+      "files": [
+        "music/tavern-tune.mp3"
+      ]
     },
     {
       "id": "quiet-road",
       "name": "Quiet road",
       "kind": "music",
-      "file": "quiet-road.mp3"
+      "folder": "Calm",
+      "files": [
+        "music/quiet-road.mp3"
+      ]
+    },
+    {
+      "id": "long-rest",
+      "name": "Long rest",
+      "kind": "music",
+      "folder": "Calm",
+      "files": [
+        "music/long-rest.mp3"
+      ]
+    },
+    {
+      "id": "old-ruins",
+      "name": "Old ruins",
+      "kind": "music",
+      "folder": "Danger",
+      "files": [
+        "music/old-ruins.mp3"
+      ]
+    },
+    {
+      "id": "sneaking",
+      "name": "Sneaking",
+      "kind": "music",
+      "folder": "Danger",
+      "files": [
+        "music/sneaking.mp3"
+      ]
     },
     {
       "id": "battle-drums",
       "name": "Battle drums",
       "kind": "music",
-      "file": "battle-drums.mp3"
+      "folder": "Combat",
+      "files": [
+        "music/battle-drums.mp3"
+      ]
+    },
+    {
+      "id": "boss-approaches",
+      "name": "Boss approaches",
+      "kind": "music",
+      "folder": "Combat",
+      "files": [
+        "music/boss-approaches.mp3"
+      ]
     },
     {
       "id": "campfire",
       "name": "Campfire",
       "kind": "ambience",
-      "file": "campfire.mp3"
+      "folder": "",
+      "files": [
+        "ambience/campfire.mp3"
+      ]
     },
     {
       "id": "wind",
       "name": "Wind",
       "kind": "ambience",
-      "file": "wind.mp3"
+      "folder": "",
+      "files": [
+        "ambience/wind.mp3"
+      ]
     },
     {
       "id": "rain",
       "name": "Rain",
       "kind": "ambience",
-      "file": "rain.mp3"
+      "folder": "",
+      "files": [
+        "ambience/rain.mp3"
+      ]
     },
     {
-      "id": "thunder",
-      "name": "Thunder",
-      "kind": "effect",
-      "file": "thunder.mp3"
+      "id": "cave",
+      "name": "Dripping cave",
+      "kind": "ambience",
+      "folder": "",
+      "files": [
+        "ambience/cave.mp3"
+      ]
+    },
+    {
+      "id": "dungeon",
+      "name": "Dungeon hum",
+      "kind": "ambience",
+      "folder": "",
+      "files": [
+        "ambience/dungeon.mp3"
+      ]
+    },
+    {
+      "id": "forest",
+      "name": "Forest birds",
+      "kind": "ambience",
+      "folder": "",
+      "files": [
+        "ambience/forest.mp3"
+      ]
+    },
+    {
+      "id": "night",
+      "name": "Night crickets",
+      "kind": "ambience",
+      "folder": "",
+      "files": [
+        "ambience/night.mp3"
+      ]
+    },
+    {
+      "id": "river",
+      "name": "River",
+      "kind": "ambience",
+      "folder": "",
+      "files": [
+        "ambience/river.mp3"
+      ]
+    },
+    {
+      "id": "ocean",
+      "name": "Ocean",
+      "kind": "ambience",
+      "folder": "",
+      "files": [
+        "ambience/ocean.mp3"
+      ]
+    },
+    {
+      "id": "crowd",
+      "name": "Tavern crowd",
+      "kind": "ambience",
+      "folder": "",
+      "files": [
+        "ambience/crowd.mp3"
+      ]
     },
     {
       "id": "sword-clash",
       "name": "Sword clash",
       "kind": "effect",
-      "file": "sword-clash.mp3"
+      "folder": "Combat",
+      "files": [
+        "effects/sword-clash-1.mp3",
+        "effects/sword-clash-2.mp3",
+        "effects/sword-clash-3.mp3",
+        "effects/sword-clash-4.mp3"
+      ]
     },
     {
-      "id": "door-knock",
-      "name": "Door knock",
+      "id": "shield",
+      "name": "Shield block",
       "kind": "effect",
-      "file": "door-knock.mp3"
+      "folder": "Combat",
+      "files": [
+        "effects/shield.mp3"
+      ]
     },
     {
-      "id": "church-bell",
-      "name": "Church bell",
+      "id": "arrow",
+      "name": "Arrow",
       "kind": "effect",
-      "file": "church-bell.mp3"
+      "folder": "Combat",
+      "files": [
+        "effects/arrow.mp3"
+      ]
+    },
+    {
+      "id": "war-horn",
+      "name": "War horn",
+      "kind": "effect",
+      "folder": "Combat",
+      "files": [
+        "effects/war-horn.mp3"
+      ]
+    },
+    {
+      "id": "fireball",
+      "name": "Fireball",
+      "kind": "effect",
+      "folder": "Magic",
+      "files": [
+        "effects/fireball.mp3"
+      ]
+    },
+    {
+      "id": "lightning",
+      "name": "Lightning",
+      "kind": "effect",
+      "folder": "Magic",
+      "files": [
+        "effects/lightning.mp3"
+      ]
+    },
+    {
+      "id": "frost",
+      "name": "Frost",
+      "kind": "effect",
+      "folder": "Magic",
+      "files": [
+        "effects/frost.mp3"
+      ]
+    },
+    {
+      "id": "healing",
+      "name": "Healing",
+      "kind": "effect",
+      "folder": "Magic",
+      "files": [
+        "effects/healing.mp3"
+      ]
+    },
+    {
+      "id": "teleport",
+      "name": "Teleport",
+      "kind": "effect",
+      "folder": "Magic",
+      "files": [
+        "effects/teleport.mp3"
+      ]
     },
     {
       "id": "magic",
       "name": "Magic",
       "kind": "effect",
-      "file": "magic.mp3"
+      "folder": "Magic",
+      "files": [
+        "effects/magic.mp3"
+      ]
     },
     {
       "id": "monster-roar",
       "name": "Monster roar",
       "kind": "effect",
-      "file": "monster-roar.mp3"
+      "folder": "Creatures",
+      "files": [
+        "effects/monster-roar-1.mp3",
+        "effects/monster-roar-2.mp3",
+        "effects/monster-roar-3.mp3"
+      ]
+    },
+    {
+      "id": "dragon",
+      "name": "Dragon",
+      "kind": "effect",
+      "folder": "Creatures",
+      "files": [
+        "effects/dragon.mp3"
+      ]
+    },
+    {
+      "id": "wolf-howl",
+      "name": "Wolf howl",
+      "kind": "effect",
+      "folder": "Creatures",
+      "files": [
+        "effects/wolf-howl-1.mp3",
+        "effects/wolf-howl-2.mp3",
+        "effects/wolf-howl-3.mp3"
+      ]
+    },
+    {
+      "id": "ghost",
+      "name": "Ghost",
+      "kind": "effect",
+      "folder": "Creatures",
+      "files": [
+        "effects/ghost.mp3"
+      ]
+    },
+    {
+      "id": "thunder",
+      "name": "Thunder",
+      "kind": "effect",
+      "folder": "World",
+      "files": [
+        "effects/thunder-1.mp3",
+        "effects/thunder-2.mp3",
+        "effects/thunder-3.mp3"
+      ]
+    },
+    {
+      "id": "door-knock",
+      "name": "Door knock",
+      "kind": "effect",
+      "folder": "World",
+      "files": [
+        "effects/door-knock.mp3"
+      ]
+    },
+    {
+      "id": "door-creak",
+      "name": "Door creak",
+      "kind": "effect",
+      "folder": "World",
+      "files": [
+        "effects/door-creak.mp3"
+      ]
+    },
+    {
+      "id": "lock",
+      "name": "Lock",
+      "kind": "effect",
+      "folder": "World",
+      "files": [
+        "effects/lock.mp3"
+      ]
+    },
+    {
+      "id": "footsteps",
+      "name": "Footsteps",
+      "kind": "effect",
+      "folder": "World",
+      "files": [
+        "effects/footsteps-1.mp3",
+        "effects/footsteps-2.mp3",
+        "effects/footsteps-3.mp3"
+      ]
+    },
+    {
+      "id": "glass",
+      "name": "Breaking glass",
+      "kind": "effect",
+      "folder": "World",
+      "files": [
+        "effects/glass.mp3"
+      ]
+    },
+    {
+      "id": "splash",
+      "name": "Splash",
+      "kind": "effect",
+      "folder": "World",
+      "files": [
+        "effects/splash.mp3"
+      ]
     },
     {
       "id": "coins",
       "name": "Coins",
       "kind": "effect",
-      "file": "coins.mp3"
+      "folder": "World",
+      "files": [
+        "effects/coins.mp3"
+      ]
+    },
+    {
+      "id": "church-bell",
+      "name": "Church bell",
+      "kind": "effect",
+      "folder": "World",
+      "files": [
+        "effects/church-bell.mp3"
+      ]
+    },
+    {
+      "id": "gong",
+      "name": "Gong",
+      "kind": "effect",
+      "folder": "Drama",
+      "files": [
+        "effects/gong.mp3"
+      ]
+    },
+    {
+      "id": "suspense",
+      "name": "Suspense",
+      "kind": "effect",
+      "folder": "Drama",
+      "files": [
+        "effects/suspense.mp3"
+      ]
     },
     {
       "id": "heartbeat",
       "name": "Heartbeat",
       "kind": "effect",
-      "file": "heartbeat.mp3"
-    }
-  ],
-  "scenes": [
-    {
-      "id": "tavern",
-      "name": "Tavern",
-      "musicId": "tavern-tune",
-      "ambience": {
-        "campfire": 0.6
-      },
-      "mix": {
-        "music": 0.7,
-        "ambience": 0.6
-      }
+      "folder": "Drama",
+      "files": [
+        "effects/heartbeat.mp3"
+      ]
     },
     {
-      "id": "on-the-road",
-      "name": "On the road",
-      "musicId": "quiet-road",
-      "ambience": {
-        "wind": 0.5
-      },
-      "mix": {
-        "music": 0.6,
-        "ambience": 0.6
-      }
+      "id": "fanfare",
+      "name": "Fanfare",
+      "kind": "effect",
+      "folder": "Drama",
+      "files": [
+        "effects/fanfare.mp3"
+      ]
     },
     {
-      "id": "boss-fight",
-      "name": "Boss fight",
-      "musicId": "battle-drums",
-      "ambience": {
-        "rain": 0.6,
-        "wind": 0.4
-      },
-      "mix": {
-        "music": 0.85,
-        "ambience": 0.5
-      }
+      "id": "dice",
+      "name": "Dice roll",
+      "kind": "effect",
+      "folder": "Drama",
+      "files": [
+        "effects/dice-1.mp3",
+        "effects/dice-2.mp3"
+      ]
     }
   ]
 }

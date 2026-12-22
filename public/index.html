@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#12191a" />
-    <title>DM Hub</title>
+    <title>Audio Suite</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/js/app.js"></script>
@@ -13,16 +13,20 @@
     <header>
       <nav aria-label="Pages">
         <button id="tab-table" aria-pressed="true">Table</button>
+        <button id="tab-deck" aria-pressed="false">Deck</button>
         <button id="tab-sounds" aria-pressed="false">Sounds</button>
       </nav>
       <p id="now" aria-live="polite"></p>
       <div class="transport">
-        <button id="pause">Pause music</button>
-        <button id="stop">Stop all</button>
+        <button id="pause">Pause</button>
+        <button id="next">Next</button>
+        <button id="quiet" aria-pressed="false">Quiet</button>
+        <button id="fade">Fade out</button>
+        <button id="stop">Stop</button>
       </div>
     </header>
 
-    <p id="offline" class="notice bad" hidden>Lost the connection to the hub. Check that it is still running. This page reconnects by itself.</p>
+    <p id="offline" class="notice bad" hidden>Lost the connection to the app. Check that it is still running. This page reconnects by itself.</p>
     <div id="speaker" class="notice" hidden>
       <span id="speaker-text"></span>
       <button id="speaker-toggle"></button>
@@ -35,8 +39,13 @@
         <div id="scenes" class="keys"></div>
       </section>
       <section class="effects" aria-labelledby="h-effects">
-        <h2 id="h-effects">Effects</h2>
+        <h2 id="h-effects">Favourite effects</h2>
         <div id="effects" class="keys small"></div>
+        <details>
+          <summary>All effects</summary>
+          <input id="effect-search" placeholder="Search effects" aria-label="Search effects" autocomplete="off" />
+          <div id="all-effects"></div>
+        </details>
       </section>
       <section class="mixer" aria-labelledby="h-mixer">
         <h2 id="h-mixer">Volume</h2>
@@ -44,53 +53,89 @@
       </section>
       <section class="music" aria-labelledby="h-music">
         <h2 id="h-music">Music</h2>
-        <div id="music" class="list"></div>
+        <div id="music"></div>
       </section>
       <section class="ambience" aria-labelledby="h-ambience">
         <h2 id="h-ambience">Ambience</h2>
         <div id="ambience" class="list"></div>
+        <h3 class="apart">Now and then</h3>
+        <p class="empty">These effects play by themselves at random moments.</p>
+        <div id="scatter" class="list"></div>
+        <select id="scatter-add" aria-label="Add an effect that plays now and then"></select>
       </section>
+      <p class="keyboard">Keyboard: <kbd>1</kbd> to <kbd>9</kbd> scenes, letters on the keys for effects, <kbd>P</kbd> pause, <kbd>N</kbd> next, <kbd>M</kbd> quiet, <kbd>X</kbd> fade out, <kbd>0</kbd> stop.</p>
+    </main>
+
+    <main id="page-deck" hidden>
+      <div class="deck-bar">
+        <div id="deck-pages"></div>
+        <button id="deck-page-edit" hidden>Edit page</button>
+        <button id="deck-page-add" hidden>Add page</button>
+        <button id="deck-edit" aria-pressed="false">Edit keys</button>
+      </div>
+      <p id="deck-note" class="empty" hidden>Press a key to choose what it does.</p>
+      <div id="deck">
+        <div id="deck-keys"></div>
+        <div id="dials"></div>
+      </div>
+      <p class="empty">Laid out like a Stream Deck +, with 8 keys and 4 dials. Drag a dial to turn it, and press it to mute.</p>
     </main>
 
     <main id="page-sounds" hidden>
       <section class="add" aria-labelledby="h-add">
         <h2 id="h-add">Add sounds</h2>
         <label id="drop">
-          <input id="files" type="file" multiple accept=".mp3,.ogg,.opus,.wav,.flac,.m4a,audio/*" />
-          <strong>Drop sound files here</strong>
-          <span>or click to choose them. MP3, OGG, OPUS, WAV, FLAC or M4A.</span>
+          <input id="files" type="file" multiple accept=".mp3,.ogg,.oga,.opus,.wav,.flac,.m4a,.aac,.zip,audio/*" />
+          <strong>Drop sound files, folders or a ZIP here</strong>
+          <span>or click to choose files. MP3, OGG, OPUS, WAV, FLAC, M4A or AAC.</span>
         </label>
         <form id="pending" hidden>
+          <label id="pending-all">
+            <span>Set all to</span>
+            <select><option value="">Choose a type</option><option value="music">Music</option><option value="ambience">Ambience</option><option value="effect">Effect</option></select>
+          </label>
           <div id="pending-rows"></div>
+          <div id="pending-folder"></div>
           <button class="primary" type="submit"></button>
         </form>
+        <p id="levelling" class="empty" role="status" hidden></p>
+        <h3 class="apart">Or use the folder</h3>
+        <p class="empty">Copy files into <b>music</b>, <b>ambience</b> or <b>effects</b> in the folder below. They appear here after a few seconds.</p>
+        <code id="sounds-dir"></code>
+        <ul id="folder-problems" class="bad" hidden></ul>
+        <details>
+          <summary>How folders and names work</summary>
+          <ul>
+            <li>A folder inside <b>music</b> becomes a playlist.</li>
+            <li>Numbered effects, such as sword1 and sword2, become one button that plays a different one each time.</li>
+            <li>The volume of new files is matched automatically. The files themselves are not changed.</li>
+          </ul>
+        </details>
         <details>
           <summary>Where to find free sounds</summary>
           <ul>
             <li><a href="https://ivanduch.com/the-collection" target="_blank" rel="noreferrer">Ivan Duch</a> for music. Asks for an email address. Give credit if you stream or publish it.</li>
             <li><a href="https://tabletopaudio.com" target="_blank" rel="noreferrer">Tabletop Audio</a> for ambience. For non-commercial use, with credit.</li>
-            <li><a href="https://kenney.nl/assets/rpg-audio" target="_blank" rel="noreferrer">Kenney RPG Audio</a> for effects. Free for any use.</li>
+            <li><a href="https://kenney.nl/assets/rpg-audio" target="_blank" rel="noreferrer">Kenney RPG Audio</a> for effects. Free for any use. You can drop the ZIP here as it is.</li>
             <li><a href="https://freesound.org" target="_blank" rel="noreferrer">Freesound</a> for one specific sound. Check the licence of each sound.</li>
           </ul>
         </details>
       </section>
       <section class="library" aria-labelledby="h-library">
         <h2 id="h-library">Your library</h2>
-        <div id="library"></div>
+        <div class="library-tools">
+          <input id="library-search" placeholder="Search sounds" aria-label="Search sounds" autocomplete="off" />
+          <label class="check"><input id="show-builtin" type="checkbox" /> Show built-in sounds</label>
+        </div>
+        <p class="empty">Listen plays only on this device. A star makes an effect a favourite.</p>
+        <div id="library">
+          <div id="library-music"><h3></h3><div class="groups"></div></div>
+          <div id="library-ambience"><h3></h3><div class="groups"></div></div>
+          <div id="library-effect"><h3></h3><div class="groups"></div></div>
+        </div>
       </section>
     </main>
 
-    <dialog id="dialog" aria-labelledby="dialog-title">
-      <form method="dialog">
-        <h2 id="dialog-title"></h2>
-        <label>Name <input id="dialog-name" maxlength="60" autocomplete="off" /></label>
-        <p id="dialog-note"></p>
-        <p id="dialog-error" class="bad" role="alert" hidden></p>
-        <button id="dialog-save" class="primary" value="save"></button>
-        <button id="dialog-current" type="button">Replace with what is playing now</button>
-        <button id="dialog-delete" type="button" class="danger"></button>
-        <button value="cancel" formnovalidate>Cancel</button>
-      </form>
-    </dialog>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   </body>
 </html>
